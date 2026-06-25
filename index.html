@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BusinessVal — Оценка стоимости бизнеса</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <nav class="nav">
+        <div class="nav__logo">💎 BusinessVal</div>
+        <div class="nav__lang">
+            <button class="lang-btn active" data-lang="ru">RU</button>
+            <button class="lang-btn" data-lang="kz">KZ</button>
+            <button class="lang-btn" data-lang="en">EN</button>
+        </div>
+    </nav>
+
+    <div class="app">
+        <aside class="sidebar">
+            <div class="steps">
+                <button class="step active" data-step="company">
+                    <span class="step__num">1</span>
+                    <span class="step__label" data-i18n="step_company">Компания</span>
+                </button>
+                <button class="step" data-step="comparative">
+                    <span class="step__num">2</span>
+                    <span class="step__label" data-i18n="step_comparative">Сравнительный</span>
+                </button>
+                <button class="step" data-step="assets">
+                    <span class="step__num">3</span>
+                    <span class="step__label" data-i18n="step_assets">Чистые активы</span>
+                </button>
+                <button class="step" data-step="result">
+                    <span class="step__num">4</span>
+                    <span class="step__label" data-i18n="step_result">Итог</span>
+                </button>
+            </div>
+        </aside>
+
+        <main class="main">
+            <!-- Step 1: Company -->
+            <section class="panel active" id="panel-company">
+                <h2 data-i18n="title_company">Данные компании</h2>
+                <div class="form-grid">
+                    <div class="field">
+                        <label data-i18n="lbl_name">Название компании</label>
+                        <input type="text" id="companyName" placeholder="ТОО «Компания»">
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lbl_industry">Отрасль</label>
+                        <select id="companyIndustry">
+                            <option value="IT" data-i18n="ind_it">IT / Технологии</option>
+                            <option value="retail" data-i18n="ind_retail">Ритейл</option>
+                            <option value="manufacturing" data-i18n="ind_manufacturing">Производство</option>
+                            <option value="finance" data-i18n="ind_finance">Финансы</option>
+                            <option value="realestate" data-i18n="ind_realestate">Недвижимость</option>
+                            <option value="services" data-i18n="ind_services">Услуги</option>
+                            <option value="other" data-i18n="ind_other">Другое</option>
+                        </select>
+                    </div>
+                </div>
+
+                <h3 data-i18n="title_financials">Финансовые показатели (тыс. ₸)</h3>
+                <div class="form-grid">
+                    <div class="field">
+                        <label data-i18n="lbl_revenue">Выручка</label>
+                        <input type="number" id="revenue" placeholder="0">
+                    </div>
+                    <div class="field">
+                        <label>EBITDA</label>
+                        <input type="number" id="ebitda" placeholder="0">
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lbl_net_profit">Чистая прибыль</label>
+                        <input type="number" id="netProfit" placeholder="0">
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lbl_book_value">Балансовая стоимость (капитал)</label>
+                        <input type="number" id="bookValue" placeholder="0">
+                    </div>
+                </div>
+
+                <h3 data-i18n="title_balance">Балансовые данные (тыс. ₸)</h3>
+                <div class="form-grid">
+                    <div class="field">
+                        <label data-i18n="lbl_total_assets">Активы (итого)</label>
+                        <input type="number" id="totalAssets" placeholder="0">
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lbl_total_liabilities">Обязательства (итого)</label>
+                        <input type="number" id="totalLiabilities" placeholder="0">
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lbl_intangible">Нематериальные активы</label>
+                        <input type="number" id="intangibleAssets" placeholder="0">
+                    </div>
+                </div>
+
+                <div class="derived-metrics" id="derivedMetrics"></div>
+
+                <div class="actions">
+                    <button class="btn btn--primary" onclick="goToStep('comparative')" data-i18n="btn_next">Далее →</button>
+                </div>
+            </section>
+
+            <!-- Step 2: Comparative -->
+            <section class="panel" id="panel-comparative">
+                <h2 data-i18n="title_comparative">Сравнительный анализ (мультипликаторы)</h2>
+
+                <h3 data-i18n="title_analogs">Компании-аналоги</h3>
+                <div class="analogs-table-wrap">
+                    <table class="analogs-table" id="analogsTable">
+                        <thead>
+                            <tr>
+                                <th data-i18n="th_analog_name">Компания</th>
+                                <th>EV/EBITDA</th>
+                                <th>P/E</th>
+                                <th>P/S</th>
+                                <th>P/BV</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="analogsBody"></tbody>
+                    </table>
+                </div>
+                <button class="btn btn--outline" onclick="addAnalog()" data-i18n="btn_add_analog">+ Добавить аналог</button>
+
+                <h3 data-i18n="title_weights">Веса мультипликаторов (сумма = 100%)</h3>
+                <div class="form-grid weights-grid">
+                    <div class="field">
+                        <label>EV/EBITDA</label>
+                        <div class="weight-input">
+                            <input type="range" id="wEVEBITDA" min="0" max="100" value="40" oninput="syncWeights()">
+                            <span id="wEVEBITDA_val">40%</span>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>P/E</label>
+                        <div class="weight-input">
+                            <input type="range" id="wPE" min="0" max="100" value="30" oninput="syncWeights()">
+                            <span id="wPE_val">30%</span>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>P/S</label>
+                        <div class="weight-input">
+                            <input type="range" id="wPS" min="0" max="100" value="20" oninput="syncWeights()">
+                            <span id="wPS_val">20%</span>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>P/BV</label>
+                        <div class="weight-input">
+                            <input type="range" id="wPBV" min="0" max="100" value="10" oninput="syncWeights()">
+                            <span id="wPBV_val">10%</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="weight-total" id="weightTotal"></div>
+
+                <h3 data-i18n="title_discount">Скидка за неликвидность</h3>
+                <div class="field" style="max-width:400px">
+                    <div class="weight-input">
+                        <input type="range" id="illiquidityDiscount" min="0" max="40" value="15" oninput="document.getElementById('discountVal').textContent=this.value+'%'">
+                        <span id="discountVal">15%</span>
+                    </div>
+                </div>
+
+                <div class="calc-result" id="comparativeResult"></div>
+
+                <div class="actions">
+                    <button class="btn btn--secondary" onclick="goToStep('company')" data-i18n="btn_back">← Назад</button>
+                    <button class="btn btn--primary" onclick="calculateComparative(); goToStep('assets')" data-i18n="btn_calculate_next">Рассчитать и далее →</button>
+                </div>
+            </section>
+
+            <!-- Step 3: Net Assets -->
+            <section class="panel" id="panel-assets">
+                <h2 data-i18n="title_net_assets">Метод чистых активов</h2>
+
+                <h3 data-i18n="title_market_assets">Активы по рыночной стоимости (тыс. ₸)</h3>
+                <div class="form-grid">
+                    <div class="field">
+                        <label data-i18n="lbl_fixed_assets">Основные средства</label>
+                        <input type="number" id="assetFixed" placeholder="0" oninput="calcNetAssets()">
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lbl_inventory">Запасы</label>
+                        <input type="number" id="assetInventory" placeholder="0" oninput="calcNetAssets()">
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lbl_receivables">Дебиторская задолженность</label>
+                        <input type="number" id="assetReceivables" placeholder="0" oninput="calcNetAssets()">
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lbl_cash">Денежные средства</label>
+                        <input type="number" id="assetCash" placeholder="0" oninput="calcNetAssets()">
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lbl_investments">Финансовые вложения</label>
+                        <input type="number" id="assetInvestments" placeholder="0" oninput="calcNetAssets()">
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lbl_other_assets">Прочие активы</label>
+                        <input type="number" id="assetOther" placeholder="0" oninput="calcNetAssets()">
+                    </div>
+                </div>
+
+                <h3 data-i18n="title_liabilities">Обязательства (тыс. ₸)</h3>
+                <div class="form-grid">
+                    <div class="field">
+                        <label data-i18n="lbl_long_loans">Долгосрочные займы</label>
+                        <input type="number" id="liabLong" placeholder="0" oninput="calcNetAssets()">
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lbl_short_loans">Краткосрочные займы</label>
+                        <input type="number" id="liabShort" placeholder="0" oninput="calcNetAssets()">
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lbl_payables">Кредиторская задолженность</label>
+                        <input type="number" id="liabPayables" placeholder="0" oninput="calcNetAssets()">
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lbl_other_liab">Прочие обязательства</label>
+                        <input type="number" id="liabOther" placeholder="0" oninput="calcNetAssets()">
+                    </div>
+                </div>
+
+                <div class="calc-result" id="netAssetsResult"></div>
+
+                <div class="actions">
+                    <button class="btn btn--secondary" onclick="goToStep('comparative')" data-i18n="btn_back">← Назад</button>
+                    <button class="btn btn--primary" onclick="calcNetAssets(); goToStep('result')" data-i18n="btn_calculate_next">Рассчитать и далее →</button>
+                </div>
+            </section>
+
+            <!-- Step 4: Result -->
+            <section class="panel" id="panel-result">
+                <h2 data-i18n="title_final">Итоговая оценка</h2>
+
+                <div class="final-weights">
+                    <h3 data-i18n="title_method_weights">Веса методов оценки</h3>
+                    <div class="form-grid" style="max-width:500px">
+                        <div class="field">
+                            <label data-i18n="lbl_comparative_weight">Сравнительный метод</label>
+                            <div class="weight-input">
+                                <input type="range" id="methodComparative" min="0" max="100" value="40" oninput="updateFinalWeights()">
+                                <span id="methodComparative_val">40%</span>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label data-i18n="lbl_assets_weight">Метод чистых активов</label>
+                            <div class="weight-input">
+                                <input type="range" id="methodAssets" min="0" max="100" value="60" oninput="updateFinalWeights()">
+                                <span id="methodAssets_val">60%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field" style="max-width:300px;margin-top:12px">
+                        <label data-i18n="lbl_range">Диапазон оценки (±%)</label>
+                        <input type="number" id="rangePercent" value="10" min="0" max="50" oninput="calculateFinal()">
+                    </div>
+                </div>
+
+                <div class="final-result" id="finalResult"></div>
+
+                <div class="comparison-table" id="comparisonTable"></div>
+
+                <div class="chart-wrap">
+                    <canvas id="finalChart"></canvas>
+                </div>
+
+                <div class="actions">
+                    <button class="btn btn--secondary" onclick="goToStep('assets')" data-i18n="btn_back">← Назад</button>
+                    <button class="btn btn--primary btn--pdf" onclick="generatePDF()" data-i18n="btn_pdf">📄 Скачать PDF отчёт</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="i18n.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
